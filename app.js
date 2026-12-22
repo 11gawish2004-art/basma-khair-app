@@ -677,19 +677,124 @@
     }).join('') + '</div>';
     app.innerHTML = html;
   }
+
+  /* ---------- install ---------- */
+  function isStandalone() {
+    return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+  }
+  function platform() {
+    var ua = navigator.userAgent || '';
+    if (/iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'ios';
+    if (/Android/i.test(ua)) return 'android';
+    return 'desktop';
+  }
+  function iosBrowserName() {
+    var ua = navigator.userAgent || '';
+    if (/CriOS/i.test(ua)) return 'chrome';
+    if (/FxiOS/i.test(ua)) return 'firefox';
+    if (/EdgiOS/i.test(ua)) return 'edge';
+    if (/OPiOS|OPR/i.test(ua)) return 'opera';
+    return 'safari';
+  }
+  function svgShare() {
+    return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m0 0L8.5 7.5M12 4l3.5 3.5"/><path d="M5 12v7a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-7"/></svg>';
+  }
+  function svgAddHome() {
+    return '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8.5v7M8.5 12h7"/></svg>';
+  }
+  function svgAddBtn() {
+    return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  }
+
   function installView() {
+    var p = platform(), stand = isStandalone(), canPrompt = !!INSTALL.prompt;
     var html = viewBar('تثبيت التطبيق', 'زي أي تطبيق على الشاشة');
-    html += '<p class="bx-explainer">التطبيق بيشتغل من غير شريط المتصفح، وبيفتح على المواقيت.</p>';
-    html += '<section class="bx-panel"><h3>على الأندرويد</h3><ol style="margin:0;padding-inline-start:18px;font-size:13px;color:var(--ink-soft)"><li>افتح الموقع في كروم.</li><li>دوس على النقط الثلاثة فوق.</li><li>اختار «إضافة إلى الشاشة الرئيسية».</li></ol></section>';
-    html += '<section class="bx-panel"><h3>على الآيفون</h3><ol style="margin:0;padding-inline-start:18px;font-size:13px;color:var(--ink-soft)"><li>افتح الموقع في سفاري.</li><li>دوس على زرار المشاركة.</li><li>اختار «إضافة إلى الشاشة الرئيسية».</li></ol></section>';
-    html += '<p style="text-align:center;margin-top:14px"><button class="bx-btn" type="button" id="installBtn2">' + ico('down') + ' ثبّت دلوقتي</button></p>';
+
+    if (stand) {
+      html += '<section class="bx-panel bx-installed"><span class="bx-installed-ico">' + svgAddBtn() + '</span>' +
+        '<h3>التطبيق مثبّت على جهازك</h3>' +
+        '<p>انت بتستخدم النسخة المثبّتة دلوقتي. تقدر تقفلها من زرار الشاشة الرئيسية زي أي تطبيق تاني.</p></section>';
+      app.innerHTML = html;
+      return;
+    }
+
+    if (p === 'ios') {
+      var br = iosBrowserName();
+      html += '<section class="bx-panel">';
+      if (br !== 'safari') {
+        html += '<h3>لازم تفتحه في سفاري</h3><p>التثبيت على الآيفون بيتم من سفاري بس. المتصفح اللي انت فاتح بيه دلوقتي (' +
+          (br === 'chrome' ? 'كروم' : br === 'firefox' ? 'فايرفوكس' : br === 'edge' ? 'إيدج' : 'متصفح تاني') +
+          ') مش بيعرض خيار «إضافة إلى الشاشة الرئيسية». افتح الرابط ده في سفاري وجرّب تاني.</p>';
+      } else {
+        html += '<h3>التثبيت على الآيفون من سفاري</h3><p>سفاري مش بيسمح للموقع يثبّت نفسه بزرار. التثبيت بيتم من قائمة المشاركة في سفاري، والخطوات دي بالترتيب:</p>';
+      }
+      html += '<ol class="bx-ios-steps">' +
+        '<li><span class="bx-ios-ico">' + svgShare() + '</span><div><b>دوس على زرار المشاركة</b><span>المربع اللي فيه سهم لفوق، في شريط سفاري تحت (أو فوق على الآيباد).</span></div></li>' +
+        '<li><span class="bx-ios-ico">' + svgAddHome() + '</span><div><b>اختار «إضافة إلى الشاشة الرئيسية»</b><span>بتلاقيها في القائمة بعد ما تنزل شوية. اسمها بالإنجليزي «Add to Home Screen».</span></div></li>' +
+        '<li><span class="bx-ios-ico">' + svgAddBtn() + '</span><div><b>دوس «إضافة»</b><span>فوق على الشمال. الأيقونة هتظهر على شاشتك باسم «بصمة خير».</span></div></li>' +
+        '</ol>';
+      html += '<p class="bx-note" style="margin-top:12px">على الآيفون مفيش زرار بيثبّت التطبيق لوحده — دي طريقة سفاري الوحيدة.</p>';
+      html += '</section>';
+      app.innerHTML = html;
+      return;
+    }
+
+    // android / desktop chrome
+    html += '<section class="bx-panel">';
+    if (canPrompt) {
+      html += '<h3>التطبيق جاهز يتثبّت</h3><p>دوس الزرار وهيفتح مربع التثبيت بتاع المتصفح. اختار «تثبيت» وخلاص.</p>' +
+        '<p><button class="bx-btn" type="button" id="installBtn2">' + ico('down') + ' ثبّت دلوقتي</button></p>';
+    } else if (p === 'android') {
+      html += '<h3>التثبيت من قائمة المتصفح</h3><p>المتصفح لسه ما عرضش مربع التثبيت. من كروم: دوس على النقط الثلاثة فوق، وبعدين «إضافة إلى الشاشة الرئيسية» أو «تثبيت التطبيق».</p>';
+    } else {
+      html += '<h3>التثبيت من المتصفح</h3><p>على الكمبيوتر: دوس على أيقونة التثبيت في شريط العنوان، أو من القائمة اختار «تثبيت بصمة خير».</p>';
+    }
+    html += '<p class="bx-note" id="installMsg" hidden></p>';
+    html += '</section>';
+
+    html += '<section class="bx-panel"><h3>على الأندرويد</h3><ol class="bx-steps">' +
+      '<li>افتح الموقع في كروم.</li><li>دوس على النقط الثلاثة فوق.</li><li>اختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».</li></ol></section>';
+    html += '<section class="bx-panel"><h3>على الآيفون</h3><ol class="bx-steps">' +
+      '<li>افتح الموقع في سفاري (مش كروم).</li><li>دوس على زرار المشاركة.</li><li>اختار «إضافة إلى الشاشة الرئيسية».</li></ol></section>';
     app.innerHTML = html;
+
     var b = document.getElementById('installBtn2');
-    if (b) b.addEventListener('click', doInstall);
+    if (b) b.addEventListener('click', function () { doInstall(true); });
   }
-  function notFound() {
-    app.innerHTML = viewBar('الصفحة مش موجودة', '') + '<div class="bx-empty"><b>مفيش حاجة هنا</b>ارجع للرئيسية وجرّب تاني.</div>';
+
+  function doInstall(fromPage) {
+    if (INSTALL.prompt) {
+      var pr = INSTALL.prompt;
+      INSTALL.prompt = null;
+      pr.prompt();
+      pr.userChoice.then(function (res) {
+        var msg = document.getElementById('installMsg');
+        if (res && res.outcome === 'accepted') {
+          INSTALL.installed = true;
+          if (msg) { msg.hidden = false; msg.textContent = 'تم التثبيت. هتلاقي الأيقونة على شاشة جهازك.'; }
+          setTimeout(function () { if (location.hash.indexOf('install') !== -1) installView(); }, 1200);
+        } else {
+          if (msg) { msg.hidden = false; msg.textContent = 'المتصفح سألك وانت اخترت الإلغاء. تقدر تجرّب تاني، أو من قائمة المتصفح: «تثبيت التطبيق».'; }
+        }
+      }).catch(function () {});
+      return;
+    }
+    if (!fromPage) location.hash = '#/install';
   }
+
+  var INSTALL = { prompt: null, installed: false };
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    INSTALL.prompt = e;
+    var hb = document.getElementById('installBtn');
+    if (hb) hb.classList.add('is-ready');
+    if (location.hash.indexOf('install') !== -1) installView();
+  });
+  window.addEventListener('appinstalled', function () {
+    INSTALL.installed = true;
+    INSTALL.prompt = null;
+    if (location.hash.indexOf('install') !== -1) installView();
+  });
 
   /* ---------- router ---------- */
   function route() {
@@ -726,17 +831,11 @@
     window.scrollTo(0, 0);
   });
 
-  var deferredPrompt = null;
-  function doInstall() {
-    if (deferredPrompt) { deferredPrompt.prompt(); deferredPrompt.userChoice.then(function () { deferredPrompt = null; }); }
-    else location.hash = '#/install';
-  }
-  window.addEventListener('beforeinstallprompt', function (e) {
-    e.preventDefault(); deferredPrompt = e;
-    var b = document.getElementById('installBtn'); if (b) b.hidden = false;
-  });
   var ib = document.getElementById('installBtn');
-  if (ib) ib.addEventListener('click', doInstall);
+  if (ib) {
+    ib.hidden = false;
+    ib.addEventListener('click', function () { doInstall(false); });
+  }
 
   var qTheme = new URLSearchParams(location.search).get('theme');
   applyTheme(qTheme && THEMES.some(function (t) { return t.id === qTheme; }) ? qTheme : currentTheme());
