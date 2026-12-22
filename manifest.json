@@ -1,0 +1,27 @@
+{
+  "name": "بصمة خير · دليلك إلى الخير",
+  "short_name": "بصمة خير",
+  "description": "جمعية بصمة خير الخيرية — نبروه، الدقهلية",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#fbf8f1",
+  "theme_color": "#0a4d30",
+  "icons": [
+    {
+      "src": "logo.jpg",
+      "sizes": "640x640",
+      "type": "image/jpeg",
+      "purpose": "any"
+    },
+    {
+      "src": "logo.jpg",
+      "sizes": "640x640",
+      "type": "image/jpeg",
+      "purpose": "maskable"
+    }
+  ]
+}
