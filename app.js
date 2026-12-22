@@ -15,8 +15,12 @@
   ];
   var METHOD_NOTE = 'طريقة الحساب: الهيئة المصرية العامة للمساحة (Aladhan)';
   var RADIO = [
-    { id: 'tarateel', name: 'إذاعة الترتيل', sub: 'تلاوات متواصلة على مدار اليوم', url: 'https://qurango.net/radio/tarateel' },
-    { id: 'tafseer',  name: 'إذاعة التفسير', sub: 'تفسير متواصل للقرآن الكريم',      url: 'https://qurango.net/radio/tafseer' }
+    { id: 'cairo', name: 'إذاعة القرآن الكريم', sub: 'تلاوات وبرامج على مدار اليوم', city: 'بث مباشر من القاهرة',
+      urls: ['https://n02.radiojar.com/8s5u5tpdtwzuv', 'https://n0b.radiojar.com/8s5u5tpdtwzuv', 'https://n11.radiojar.com/8s5u5tpdtwzuv'] },
+    { id: 'tarateel', name: 'إذاعة الترتيل', sub: 'تلاوات متواصلة على مدار اليوم', city: 'بث مباشر',
+      urls: ['https://qurango.net/radio/tarateel'] },
+    { id: 'tafseer', name: 'إذاعة التفسير', sub: 'تفسير متواصل للقرآن الكريم', city: 'بث مباشر',
+      urls: ['https://qurango.net/radio/tafseer'] }
   ];
   var ICONS = {
     quran: '<path d="M4 5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2z"/><path d="M8 7h7M8 11h7M8 15h5"/>',
@@ -597,28 +601,65 @@
   }
 
   /* ---------- radio ---------- */
-  function radioView() {
-    var html = viewBar('إذاعة القرآن', 'بث مباشر · يحتاج إنترنت');
-    html += '<p class="bx-explainer">بث مستمر. لو قفلت الشاشة أو خرجت من الصفحة الوقف بيتوقف، عشان المتصفح بيمنع الصوت في الخلفية على أغلب الأجهزة.</p>';
-    html += RADIO.map(function (r) {
-      return '<div class="rd-card"><span class="rd-live"><i></i> مباشر</span>' +
-        '<h3>' + esc(r.name) + '</h3><p>' + esc(r.sub) + '</p>' +
-        '<button class="bx-btn" type="button" data-radio="' + r.id + '">' + ico('play') + ' تشغيل</button>' +
-        '<audio id="audio-' + r.id + '" preload="none" src="' + r.url + '"></audio></div>';
-    }).join('');
-    html += '<p class="bx-note">البث من Qurango (qurango.net). لو البث مش شغال عندك، جرّب الإذاعة التانية أو ارجع بعد شوية.</p>';
+  function radioView(activeId) {
+    var st = RADIO.filter(function (r) { return r.id === (activeId || (store('noor-radio') || 'cairo')); })[0] || RADIO[0];
+    var playing = qPlaying && qPlaying.type === 'live' && qPlaying.id === st.id && qAudio && !qAudio.paused;
+    var html = '<a class="rd-crumb" href="#/">الرئيسية ' + ico('chev') + '</a>';
+    html += '<div class="rd-head"><h1>إذاعة القرآن الكريم</h1><p>' + esc(st.city) + '</p></div>';
+    html += '<div class="rd-card">' +
+      '<span class="rd-live"><i></i> بث مباشر</span>' +
+      '<h3>' + esc(st.name) + '</h3>' +
+      '<p class="rd-sub">' + esc(st.sub) + '</p>' +
+      '<button class="rd-play' + (playing ? ' is-playing' : '') + '" type="button" id="rdPlay" aria-label="' + (playing ? 'إيقاف البث' : 'تشغيل البث') + '">' +
+        (playing ? ico('pause') : ico('play')) + '</button>' +
+      '<p class="rd-hint">' + (playing ? 'البث شغال — اضغط عشان توقف' : 'اضغط تشغيل عشان تسمع البث') + '</p>' +
+      '</div>';
+    html += '<p class="rd-note">البث مباشر ومحتاج نت، ومش بيتحمّل على الموبايل عشان كده مش بيشتغل من غير نت. لو قفلت الشاشة وهو شغال هيكمل زي القرآن.</p>';
+    html += '<div class="rd-others"><span>إذاعات تانية</span><div class="rd-chips">' + RADIO.map(function (r) {
+      return '<button type="button" class="qn-chip" data-st="' + r.id + '" aria-pressed="' + (r.id === st.id) + '">' + esc(r.name) + '</button>';
+    }).join('') + '</div></div>';
+    html += '<p class="bx-note">مصدر البث: ' + (st.id === 'cairo' ? 'RadioJar — إذاعة القرآن الكريم من القاهرة' : 'Qurango (qurango.net)') + '. لو البث مش شغال عندك، جرّب إذاعة تانية أو ارجع بعد شوية.</p>';
     app.innerHTML = html;
-    [].forEach.call(document.querySelectorAll('[data-radio]'), function (b) {
+
+    var pb = document.getElementById('rdPlay');
+    if (pb) pb.addEventListener('click', function () {
+      if (playing) { pauseLive(); radioView(st.id); return; }
+      playLive(st);
+      setTimeout(function () { if (document.getElementById('rdPlay')) radioView(st.id); }, 300);
+    });
+    [].forEach.call(document.querySelectorAll('[data-st]'), function (b) {
       b.addEventListener('click', function () {
-        var id = b.getAttribute('data-radio');
-        [].forEach.call(document.querySelectorAll('audio'), function (a) {
-          if (a.id !== 'audio-' + id) { a.pause(); var other = document.querySelector('[data-radio="' + a.id.replace('audio-', '') + '"]'); if (other) other.innerHTML = ico('play') + ' تشغيل'; }
-        });
-        var el = document.getElementById('audio-' + id);
-        if (el.paused) { el.play().then(function () { b.innerHTML = ico('pause') + ' إيقاف'; }).catch(function () { b.textContent = 'البث مش راضي يشتغل — جرّب تاني'; }); }
-        else { el.pause(); b.innerHTML = ico('play') + ' تشغيل'; }
+        var id = b.getAttribute('data-st');
+        store('noor-radio', id);
+        var target = RADIO.filter(function (r) { return r.id === id; })[0];
+        if (target) playLive(target);
+        radioView(id);
       });
     });
+  }
+
+  function playLive(st) {
+    var a = ensureAudio();
+    var i = 0;
+    qPlaying = { type: 'live', id: st.id, name: st.name, urls: st.urls, idx: 0 };
+    a.onerror = function () {
+      if (!qPlaying || qPlaying.type !== 'live') return;
+      if (qPlaying.idx + 1 < qPlaying.urls.length) {
+        qPlaying.idx++;
+        a.src = qPlaying.urls[qPlaying.idx];
+        a.play().catch(function () {});
+      }
+    };
+    a.src = st.urls[0];
+    showPlayer();
+    a.play().catch(function () {});
+    syncPlayer();
+  }
+  function pauseLive() {
+    var a = ensureAudio();
+    a.pause();
+    if (qBar) hidePlayer();
+    syncPlayer();
   }
 
   /* ---------- adhkar ---------- */
@@ -802,8 +843,15 @@
   function syncPlayer() {
     if (!qBar || qBar.hidden) { syncListenBtn(); return; }
     var a = qAudio;
+    var live = qPlaying && qPlaying.type === 'live';
     var t = qBar.querySelector('#qnBarTitle');
-    if (t) t.textContent = qPlaying ? 'سورة ' + qPlaying.name : 'سورة';
+    if (t) t.textContent = qPlaying ? (live ? qPlaying.name : 'سورة ' + qPlaying.name) : 'سورة';
+    var ctl = qBar.querySelector('.qn-bar-ctrl');
+    if (ctl) ctl.hidden = !!live;
+    var recRow = qBar.querySelector('#qnBarRec');
+    if (recRow) recRow.hidden = !!live;
+    var prog = qBar.querySelector('.qn-bar-prog');
+    if (prog) prog.hidden = !!live;
     var rn = qBar.querySelector('#qnBarRecName');
     if (rn) rn.textContent = reciter().n;
     var pb = qBar.querySelector('#qnBarPlay');
@@ -1051,7 +1099,7 @@
       DATA.tafsirs.map(function (t) { return esc(t.name); }).join('، ') + '.</p></section>';
     html += '<section class="bx-panel"><h3>الأذكار</h3><p>من «حصن المسلم» عبر <a href="https://www.hisnmuslim.com" target="_blank" rel="noopener">hisnmuslim.com</a>. النص بس، من غير صوت (ملفاتهم بتتقدّم على http ومش بتنفع على موقع https).</p></section>';
     html += '<section class="bx-panel"><h3>الأدعية</h3><p>آيات قرآنية بنص المصحف من Al Quran Cloud، مختارة ومجمّعة حسب الموضوع.</p></section>';
-    html += '<section class="bx-panel"><h3>الإذاعة</h3><p>بث مباشر من <a href="https://qurango.net" target="_blank" rel="noopener">Qurango</a>.</p></section>';
+    html += '<section class="bx-panel"><h3>الإذاعة</h3><p>إذاعة القرآن الكريم من القاهرة عبر <a href="https://mp3quran.net" target="_blank" rel="noopener">RadioJar</a>، وإذاعتا الترتيل والتفسير من <a href="https://qurango.net" target="_blank" rel="noopener">Qurango</a>.</p></section>';
     html += '<section class="bx-panel"><h3>اللي مش موجود في النسخة دي</h3><p>صوت الأذان، وقسم «معلومة جديدة» اليومي — مالهمش مصدر متحقَّق أضيفه من غير تخمين.</p></section>';
     app.innerHTML = html;
   }
