@@ -312,3 +312,11 @@ svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-l
   .bx-card b{font-size:14px}
   .qn-ayah-text{font-size:24px}
 }
+
+/* location + city picker */
+.bx-geo{font-size:13px;color:var(--ink-soft);margin:0}
+.bx-geo b{color:var(--ink);font-weight:800}
+.bx-gov{margin-bottom:12px}
+.bx-gov h3{margin:0 0 6px;font-size:11.5px;font-weight:800;color:var(--ink-soft)}
+.bx-chips{display:flex;flex-wrap:wrap;gap:6px}
+.bx-chips .qn-chip{background:var(--card)}

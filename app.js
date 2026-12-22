@@ -78,9 +78,49 @@
     store('noor-theme', id);
   }
 
-  /* ---------- city ---------- */
-  function currentCity() { return store('noor-city') || DATA.cities[0]; }
+  /* ---------- city + location ---------- */
+  function currentCity() {
+    var c = store('noor-city');
+    return (c && typeof c.lat === 'number') ? c : DATA.cities[0];
+  }
   function setCity(c) { store('noor-city', c); }
+  function cityLabel(c) { return (c.g && c.g !== c.n) ? c.n + '، ' + c.g : c.n; }
+  function haversine(a1, o1, a2, o2) {
+    var R = 6371, dLat = (a2 - a1) * Math.PI / 180, dLon = (o2 - o1) * Math.PI / 180;
+    var s = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(a1 * Math.PI / 180) * Math.cos(a2 * Math.PI / 180) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return 2 * R * Math.asin(Math.min(1, Math.sqrt(s)));
+  }
+  function nearestCity(lat, lng) {
+    var best = DATA.cities[0], bd = 1e9;
+    DATA.cities.forEach(function (c) {
+      var d = haversine(lat, lng, c.lat, c.lng);
+      if (d < bd) { bd = d; best = c; }
+    });
+    return { city: best, km: bd };
+  }
+  /* يرجع {ok:true, city} أو {ok:false, reason} */
+  function detectLocation() {
+    return new Promise(function (resolve) {
+      if (!navigator.geolocation) return resolve({ ok: false, reason: 'unavailable' });
+      navigator.geolocation.getCurrentPosition(function (pos) {
+        var lat = +pos.coords.latitude.toFixed(4), lng = +pos.coords.longitude.toFixed(4);
+        var near = nearestCity(lat, lng);
+        var base = { n: near.city.n, g: near.city.g, lat: lat, lng: lng, detected: true, km: Math.round(near.km) };
+        api('https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=' + lat + '&longitude=' + lng + '&localityLanguage=ar', 8000)
+          .then(function (j) {
+            var name = (j.city || j.locality || '').trim();
+            var gov = (j.principalSubdivision || '').replace(/^محافظة\s*/, '').trim();
+            if (name) base.n = name;
+            if (gov) base.g = gov;
+            resolve({ ok: true, city: base });
+          })
+          .catch(function () { resolve({ ok: true, city: base, noName: true }); });
+      }, function (err) {
+        resolve({ ok: false, reason: (err && err.code === 1) ? 'denied' : 'unavailable' });
+      }, { enableHighAccuracy: false, timeout: 9000, maximumAge: 600000 });
+    });
+  }
 
   /* ---------- prayer times ---------- */
   function dkey(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
@@ -129,8 +169,9 @@
     html += '<section class="bx-hero">' +
       '<p class="bx-hero-label" id="heroLabel">الصلاة الجاية</p>' +
       '<div class="bx-count" id="bxCount"><span class="g"><b>--</b><span>ساعة</span></span></div>' +
-      '<p class="bx-hero-sub" id="heroSub">بحسب مواقيت ' + esc(city.name) + '</p>' +
-      '<a class="bx-pill" href="#/times">' + ico('pin') + '<span id="heroCity">' + esc(city.name) + '</span></a>' +
+      '<p class="bx-hero-sub" id="heroSub">بحسب مواقيت ' + esc(city.n) + '</p>' +
+      '<a class="bx-pill" href="#/times">' + ico('pin') + '<span id="heroCity">' + esc(cityLabel(city)) + '</span></a>' +
+      '<p class="bx-hero-note" id="heroGeo">' + (city.detected ? 'موقعك الحالي' : 'مدينة مختارة — دوس تغيّرها') + '</p>' +
       '</section>';
     html += '<div class="bx-strip" id="bxStrip">' + PRAYERS.map(function (p) {
       return '<div data-p="' + p.k + '"><b>--:--</b><span>' + p.ar + '</span></div>';
@@ -151,6 +192,19 @@
       return '<a class="bx-card" href="' + c.href + '"><span class="bx-card-ico">' + ico(c.icon) + '</span><b>' + esc(c.title) + '</b><span>' + esc(c.sub) + '</span></a>';
     }).join('') + '</nav>';
     app.innerHTML = html;
+
+    if (!store('noor-city') && !store('noor-geo-asked')) {
+      store('noor-geo-asked', true);
+      var hg = document.getElementById('heroGeo');
+      if (hg) hg.textContent = 'بحدد موقعك…';
+      detectLocation().then(function (r) {
+        if (r.ok) { setCity(r.city); home(); }
+        else {
+          var el = document.getElementById('heroGeo');
+          if (el) el.textContent = 'مقدرناش نحدد موقعك — المواقيت لمدينة ' + currentCity().n;
+        }
+      });
+    }
 
     getTimings(new Date()).then(function (today) {
       var strip = document.getElementById('bxStrip');
@@ -210,29 +264,19 @@
   /* ---------- times ---------- */
   function timesView() {
     var city = currentCity();
-    var html = viewBar('مواقيت الصلاة', city.name + ' · ' + METHOD_NOTE);
-    html += '<div class="bx-panel"><div class="bx-field"><label for="citySel">المدينة</label><select class="bx-select" id="citySel">' +
-      DATA.cities.map(function (c) { return '<option value="' + c.name + '"' + (c.name === city.name ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') +
-      '</select></div>' +
-      '<button class="bx-btn ghost" type="button" id="geoBtn">' + ico('pin') + ' استخدم موقعي الحالي</button></div>';
+    var html = viewBar('مواقيت الصلاة', cityLabel(city) + ' · ' + METHOD_NOTE);
+    html += '<div class="bx-panel">' +
+      '<p class="bx-geo" id="geoStatus">' + (city.detected ? 'موقعك الحالي: ' : 'المواقيت لمدينة مختارة: ') +
+      '<b>' + esc(cityLabel(city)) + '</b></p>' +
+      '<button class="bx-btn ghost sm" type="button" id="geoBtn" style="margin-top:10px">' + ico('pin') + ' حدّد موقعي تلقائيًا</button>' +
+      '<p class="bx-note warn" id="geoNote" hidden style="margin-top:10px"></p>' +
+      '</div>';
     html += '<div id="timesBody">' + loading('بيجيب المواقيت…') + '</div>';
-    html += '<p class="bx-note" style="margin-top:12px">' + esc(METHOD_NOTE) + '. المواقيت بتوقيت المدينة المختارة، وبتحتاج إنترنت أول مرة وبعدها بتتحفظ على الجهاز.</p>';
+    html += '<div class="bx-secttl" style="margin-top:20px"><h2>المدن والمحافظات</h2></div>';
+    html += '<div class="bx-field"><input class="bx-input" id="citySearch" placeholder="اكتب اسم المدينة أو المحافظة…" autocomplete="off"></div>';
+    html += '<div id="cityList"></div>';
+    html += '<p class="bx-note" style="margin-top:12px">' + esc(METHOD_NOTE) + ' — المواقيت بتوقيت المدينة المختارة، وبتتحفظ على الجهاز بعد أول تحميل.</p>';
     app.innerHTML = html;
-
-    var sel = document.getElementById('citySel');
-    if (sel) sel.addEventListener('change', function () {
-      var c = DATA.cities.filter(function (x) { return x.name === sel.value; })[0];
-      if (c) { setCity(c); timesView(); }
-    });
-    var geo = document.getElementById('geoBtn');
-    if (geo) geo.addEventListener('click', function () {
-      if (!navigator.geolocation) return;
-      geo.textContent = 'بحدد موقعك…';
-      navigator.geolocation.getCurrentPosition(function (pos) {
-        setCity({ name: 'موقعي الحالي', lat: +pos.coords.latitude.toFixed(4), lng: +pos.coords.longitude.toFixed(4) });
-        timesView();
-      }, function () { geo.textContent = 'مقدرتش أحدد موقعك — اختار المدينة'; });
-    });
 
     getTimings(new Date()).then(function (t) {
       var body = document.getElementById('timesBody');
@@ -246,6 +290,53 @@
     }).catch(function (e) {
       var body = document.getElementById('timesBody');
       if (body) body.innerHTML = fail('المواقيت جاية من Aladhan، والطلب فشل (' + esc(e.message) + ').');
+    });
+
+    function renderCities(filter) {
+      var box = document.getElementById('cityList');
+      if (!box) return;
+      var q = (filter || '').trim();
+      var groups = {}, keys = [];
+      DATA.cities.forEach(function (c) {
+        if (q && c.n.indexOf(q) === -1 && c.g.indexOf(q) === -1) return;
+        if (!groups[c.g]) { groups[c.g] = []; keys.push(c.g); }
+        groups[c.g].push(c);
+      });
+      if (!keys.length) { box.innerHTML = '<div class="bx-empty"><b>مفيش نتيجة</b>جرّب اسم مدينة أو محافظة تاني.</div>'; return; }
+      var cur = currentCity();
+      box.innerHTML = keys.map(function (g) {
+        return '<div class="bx-gov"><h3>' + esc(g) + '</h3><div class="bx-chips">' + groups[g].map(function (c) {
+          var sel = (c.n === cur.n && c.g === cur.g);
+          return '<button class="qn-chip" type="button" data-city="' + esc(c.n) + '|' + esc(c.g) + '" aria-pressed="' + sel + '">' + esc(c.n) + '</button>';
+        }).join('') + '</div></div>';
+      }).join('');
+      [].forEach.call(box.querySelectorAll('[data-city]'), function (b) {
+        b.addEventListener('click', function () {
+          var parts = b.getAttribute('data-city').split('|');
+          var c = DATA.cities.filter(function (x) { return x.n === parts[0] && x.g === parts[1]; })[0];
+          if (c) { setCity({ n: c.n, g: c.g, lat: c.lat, lng: c.lng }); timesView(); }
+        });
+      });
+    }
+    renderCities('');
+    var cs = document.getElementById('citySearch');
+    if (cs) cs.addEventListener('input', function () { renderCities(cs.value); });
+
+    var geo = document.getElementById('geoBtn');
+    if (geo) geo.addEventListener('click', function () {
+      geo.textContent = 'بحدد موقعك…';
+      detectLocation().then(function (r) {
+        if (r.ok) { setCity(r.city); timesView(); return; }
+        geo.innerHTML = ico('pin') + ' حدّد موقعي تلقائيًا';
+        var n = document.getElementById('geoNote');
+        if (n) {
+          n.hidden = false;
+          n.textContent = (r.reason === 'denied'
+            ? 'إذن الموقع مرفوض، فالمواقيت اللي فوق لمدينة '
+            : 'مش قادر أحدد موقعك دلوقتي، فالمواقيت اللي فوق لمدينة ') + currentCity().n +
+            '. اختار مدينتك من القائمة تحت، وهتتحفظ.';
+        }
+      });
     });
   }
 
