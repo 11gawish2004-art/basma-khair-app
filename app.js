@@ -548,12 +548,14 @@
     if (listen) listen.addEventListener('click', function () {
       var url = surahAudioUrl(n, reciter());
       var a = ensureAudio();
-      if (qPlaying && qPlaying.n === n && !a.paused) { a.pause(); syncPlayer(); return; }
-      if (a.src !== url) { a.src = url; }
+      if (qPlaying && qPlaying.n === n && a.src === url && !a.paused) { a.pause(); syncPlayer(); return; }
+      if (a.src !== url) { a.src = url; try { a.load(); } catch (e) {} }
       qPlaying = { n: n, name: s.name };
       showPlayer();
-      a.play().catch(function () {
-        listen.innerHTML = ico('play') + '<span>مش قادر أشغّل — جرّب تاني</span>';
+      listen.innerHTML = ico('play') + '<span>بيحمّل…</span>';
+      a.play().then(function () { syncPlayer(); }).catch(function (err) {
+        var blocked = err && err.name === 'NotAllowedError';
+        listen.innerHTML = ico('play') + '<span>' + (blocked ? 'دوس تشغيل تاني' : 'الملف مش راضي يفتح — جرّب تاني') + '</span>';
       });
       syncPlayer();
     });
@@ -759,6 +761,12 @@
       qAudio.addEventListener('play', syncPlayer);
       qAudio.addEventListener('pause', syncPlayer);
       qAudio.addEventListener('ended', syncPlayer);
+      qAudio.addEventListener('playing', syncPlayer);
+      qAudio.addEventListener('waiting', syncPlayer);
+      qAudio.addEventListener('error', function () {
+        var b = document.getElementById('qListen');
+        if (b && qPlaying && qPlaying.type !== 'live') b.innerHTML = ico('play') + '<span>الملف مش راضي يفتح — جرّب قارئ تاني</span>';
+      });
     }
     return qAudio;
   }
@@ -856,11 +864,12 @@
     if (rn) rn.textContent = reciter().n;
     var pb = qBar.querySelector('#qnBarPlay');
     if (pb) pb.innerHTML = (a && !a.paused) ? ico('pause') : ico('play');
+    var buffering = a && !a.paused && a.readyState < 3;
     var rg = qBar.querySelector('#qnBarRange');
     if (rg && a && a.duration) rg.value = Math.round((a.currentTime / a.duration) * 1000);
     var cur = qBar.querySelector('#qnBarCur'), dur = qBar.querySelector('#qnBarDur');
     if (cur) cur.textContent = mmss(a ? a.currentTime : 0);
-    if (dur) dur.textContent = mmss(a ? a.duration : 0);
+    if (dur) dur.textContent = buffering ? 'بيحمّل…' : mmss(a ? a.duration : 0);
     syncListenBtn();
   }
 
@@ -1093,13 +1102,12 @@
     html += '<p class="bx-explainer">كل حاجة في التطبيق جاية من مصدر منشور، ومكتوب هنا. مفيش نص مكتوب من عندنا.</p>';
     html += '<section class="bx-panel"><h3>مواقيت الصلاة</h3><p>من <a href="https://aladhan.com" target="_blank" rel="noopener">Aladhan</a> — طريقة الحساب: الهيئة المصرية العامة للمساحة (method 5). المواقيت بتتحسب لكل مدينة بالإحداثيات.</p></section>';
     html += '<section class="bx-panel"><h3>نص المصحف</h3><p>رسم عثماني من <a href="https://alquran.cloud" target="_blank" rel="noopener">Al Quran Cloud</a> (quran-uthmani).</p></section>';
-    html += '<section class="bx-panel"><h3>التلاوات</h3><p>آية بآية من شبكة <a href="https://islamic.network" target="_blank" rel="noopener">Islamic Network</a> — ' +
-      DATA.reciters.map(function (r) { return esc(r.name); }).join('، ') + '.</p></section>';
+    html += '<section class="bx-panel"><h3>التلاوات</h3><p>ملفات صوتية كاملة لكل سورة من <a href="https://mp3quran.net" target="_blank" rel="noopener">mp3quran.net</a>، بعدد ' + DATA.reciters.length + ' قارئ. تختار القارئ من صفحة السورة أو من شريط التشغيل، وحجم الملف بيتقرأ من الملف نفسه.</p></section>';
     html += '<section class="bx-panel"><h3>التفسير</h3><p>من <a href="https://quran.com" target="_blank" rel="noopener">Quran.com API</a> — ' +
       DATA.tafsirs.map(function (t) { return esc(t.name); }).join('، ') + '.</p></section>';
     html += '<section class="bx-panel"><h3>الأذكار</h3><p>من «حصن المسلم» عبر <a href="https://www.hisnmuslim.com" target="_blank" rel="noopener">hisnmuslim.com</a>. النص بس، من غير صوت (ملفاتهم بتتقدّم على http ومش بتنفع على موقع https).</p></section>';
     html += '<section class="bx-panel"><h3>الأدعية</h3><p>آيات قرآنية بنص المصحف من Al Quran Cloud، مختارة ومجمّعة حسب الموضوع.</p></section>';
-    html += '<section class="bx-panel"><h3>الإذاعة</h3><p>إذاعة القرآن الكريم من القاهرة عبر <a href="https://mp3quran.net" target="_blank" rel="noopener">RadioJar</a>، وإذاعتا الترتيل والتفسير من <a href="https://qurango.net" target="_blank" rel="noopener">Qurango</a>.</p></section>';
+    html += '<section class="bx-panel"><h3>الإذاعة</h3><p>إذاعة القرآن الكريم من القاهرة عبر <a href="https://www.radiojar.com" target="_blank" rel="noopener">RadioJar</a>، وإذاعتا الترتيل والتفسير من <a href="https://qurango.net" target="_blank" rel="noopener">Qurango</a>.</p></section>';
     html += '<section class="bx-panel"><h3>اللي مش موجود في النسخة دي</h3><p>صوت الأذان، وقسم «معلومة جديدة» اليومي — مالهمش مصدر متحقَّق أضيفه من غير تخمين.</p></section>';
     app.innerHTML = html;
   }
