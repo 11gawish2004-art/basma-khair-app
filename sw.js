@@ -1,9 +1,6 @@
-/* بصمة خير — offline shell */
-const CACHE = 'bx-shell-v1';
-const ASSETS = [
-  './', './index.html', './style.css', './app.js', './data.js',
-  './logo.jpg', './logo.jpg', './logo.jpg', './manifest.json'
-];
+/* نور — offline shell */
+const CACHE = 'noor-shell-v1';
+const ASSETS = ['./', './index.html', './style.css', './app.js', './data.js', './manifest.json', './icon-180.png', './icon-512.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
 });
