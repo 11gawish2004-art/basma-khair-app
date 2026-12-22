@@ -440,13 +440,15 @@ svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-l
 
 /* ===== مشغّل السورة السفلي ===== */
 .qn-bar{
-  position:fixed;left:0;right:0;bottom:0;z-index:60;max-width:var(--shell);margin:0 auto;
-  background:var(--card);border:1px solid var(--gold);border-bottom:0;
-  border-radius:22px 22px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom,0px));
+  position:fixed;left:50%;transform:translateX(-50%);bottom:8px;z-index:60;
+  width:min(calc(100% - 16px),var(--shell));
+  background:var(--card);border:1px solid var(--gold);
+  border-radius:22px;padding:14px 14px calc(14px + env(safe-area-inset-bottom,0px));
   box-shadow:0 -10px 34px rgba(0,0,0,.22);
 }
 .qn-bar[hidden]{display:none}
-.qn-bar-top{display:flex;align-items:center;gap:10px}
+.qn-bar [hidden]{display:none!important}
+.qn-bar-top{display:flex;align-items:center;gap:10px;min-height:40px}
 .qn-bar-ctrl{display:flex;align-items:center;gap:8px}
 .qn-bar-btn{
   width:40px;height:40px;border-radius:13px;background:var(--bg-soft);border:1px solid var(--line);
@@ -455,7 +457,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-l
 .qn-bar-btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .qn-bar-play{background:var(--green);border-color:var(--green);color:#fff}
 .qn-bar-play svg{fill:currentColor;stroke:none}
-.qn-bar-title{flex:1;text-align:center;font-size:15px;font-weight:800;color:var(--ink)}
+.qn-bar-title{flex:1;min-width:0;text-align:center;font-size:15px;font-weight:800;color:var(--ink);line-height:1.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .qn-bar-x{
   width:36px;height:36px;border-radius:50%;background:transparent;border:1px solid var(--line);
   color:var(--ink-soft);display:grid;place-items:center;cursor:pointer;padding:0;
@@ -473,6 +475,12 @@ svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-l
 .qn-bar-recname{flex:1;text-align:left;font-size:13px;font-weight:700;color:#1b2a1f;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .qn-bar-chev{display:flex;flex:none;opacity:.75}
 .qn-bar-chev svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2}
+.qn-bar-live{
+  display:inline-flex;align-items:center;gap:6px;flex:none;
+  font-size:10.5px;font-weight:700;color:var(--ink-soft);
+  background:var(--bg-soft);border:1px solid var(--line);border-radius:999px;padding:5px 10px;line-height:1;
+}
+.qn-bar-live i{width:7px;height:7px;border-radius:50%;background:#e0453a;animation:rdpulse 1.8s infinite}
 .qn-bar-prog{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:11px;color:var(--ink-soft);font-variant-numeric:tabular-nums}
 #qnBarRange{flex:1;height:4px;accent-color:var(--gold);background:transparent;cursor:pointer}
 body.has-player{padding-bottom:186px}

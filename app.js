@@ -790,6 +790,7 @@
           '<button class="qn-bar-btn qn-bar-play" type="button" id="qnBarPlay" aria-label="تشغيل/إيقاف">' + ico('pause') + '</button>' +
           '<button class="qn-bar-btn" type="button" data-skip="10" aria-label="تقدّم ١٠ ثوان">' + ico('fwd') + '</button>' +
         '</div>' +
+        '<span class="qn-bar-live" id="qnBarLive" hidden><i></i> بث مباشر</span>' +
         '<b class="qn-bar-title" id="qnBarTitle">سورة</b>' +
         '<button class="qn-bar-x" type="button" id="qnBarX" aria-label="إغلاق المشغّل">' + ico('close') + '</button>' +
       '</div>' +
@@ -854,12 +855,14 @@
     var live = qPlaying && qPlaying.type === 'live';
     var t = qBar.querySelector('#qnBarTitle');
     if (t) t.textContent = qPlaying ? (live ? qPlaying.name : 'سورة ' + qPlaying.name) : 'سورة';
-    var ctl = qBar.querySelector('.qn-bar-ctrl');
-    if (ctl) ctl.hidden = !!live;
+    [].forEach.call(qBar.querySelectorAll('[data-skip]'), function (b) { b.hidden = !!live; });
     var recRow = qBar.querySelector('#qnBarRec');
     if (recRow) recRow.hidden = !!live;
     var prog = qBar.querySelector('.qn-bar-prog');
     if (prog) prog.hidden = !!live;
+    var lb = qBar.querySelector('#qnBarLive');
+    if (lb) lb.hidden = !live;
+    qBar.classList.toggle('is-live', !!live);
     var rn = qBar.querySelector('#qnBarRecName');
     if (rn) rn.textContent = reciter().n;
     var pb = qBar.querySelector('#qnBarPlay');
@@ -868,8 +871,8 @@
     var rg = qBar.querySelector('#qnBarRange');
     if (rg && a && a.duration) rg.value = Math.round((a.currentTime / a.duration) * 1000);
     var cur = qBar.querySelector('#qnBarCur'), dur = qBar.querySelector('#qnBarDur');
-    if (cur) cur.textContent = mmss(a ? a.currentTime : 0);
-    if (dur) dur.textContent = buffering ? 'بيحمّل…' : mmss(a ? a.duration : 0);
+    if (cur) cur.textContent = buffering ? 'بيحمّل…' : mmss(a ? a.currentTime : 0);
+    if (dur) dur.textContent = (a && isFinite(a.duration) && a.duration > 0) ? mmss(a.duration) : '—';
     syncListenBtn();
   }
 
